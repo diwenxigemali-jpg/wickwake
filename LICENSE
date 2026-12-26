@@ -2,7 +2,7 @@ SPDX-License-Identifier: MIT
 
 MIT License
 
-Copyright (c) 2026 Wickwake — The Lamplighter's Road (original work for make.fun Open World Game, 2026-12-24 bounty)
+Copyright (c) 2026 Bowen Shen
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -21,10 +21,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-Notes: vendor/makefun-game.ts and the dossier-refusal block of main.ts come from
-the make.fun game kit starter (MIT, Copyright (c) 2026 make.fun) and are kept
-under their own MIT terms; serve.ts is likewise the starter's convenience
-static server. Everything under game/ (index.html, src/*.js) and the four
-screenshots under screenshots/ are original work.

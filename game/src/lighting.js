@@ -1,163 +1,183 @@
-// Time of day, ambient washes, the darkness light-pass and the film finish (grain, vignette).
-// The world is painted in daylight colours; this module decides how dusk, night and dawn sit on top.
+// Sky, weather and light: the day's colour ramp, the wind that fills the sail, rain and fog,
+// and the darkness pass that every fire and lantern pushes back.
 
-import { ENV_KEYS, VIEW_W, VIEW_H } from './config.js';
-import { clamp, lerp, makeRng } from './rng.js';
+import { VIEW_W, VIEW_H, PALETTE, STORM } from './config.js';
+import { clamp, lerp, makeRng } from './noise.js';
+import { dayFraction } from './quests.js';
 
-export function envAt(clock) {
-  let h = ((clock % 24) + 24) % 24;
-  let a = ENV_KEYS[0], b = ENV_KEYS[ENV_KEYS.length - 1];
-  for (let i = 0; i < ENV_KEYS.length - 1; i++) {
-    if (h >= ENV_KEYS[i].h && h <= ENV_KEYS[i + 1].h) { a = ENV_KEYS[i]; b = ENV_KEYS[i + 1]; break; }
-  }
-  const span = b.h - a.h || 1;
-  const t = clamp((h - a.h) / span, 0, 1);
-  const dark = lerp(a.dark, b.dark, t);
-  const tint = [0, 1, 2, 3].map((i) => lerp(a.tint[i], b.tint[i], t));
-  const glow = [0, 1, 2].map((i) => lerp(a.glow[i], b.glow[i], t));
-  const shadow = [0, 1, 2].map((i) => lerp(a.shadow[i], b.shadow[i], t));
-  const hours = Math.floor(h);
-  const minutes = Math.floor((h - hours) * 60);
-  let label = 'Night';
-  if (h >= 5.2 && h < 7.0) label = 'Dawn';
-  else if (h >= 7.0 && h < 16.5) label = 'Day';
-  else if (h >= 16.5 && h < 19.6) label = 'Dusk';
+const KEYS = [
+  { h: 0, tint: [44, 56, 92], dark: 0.6 },
+  { h: 4.5, tint: [56, 66, 102], dark: 0.56 },
+  { h: 6, tint: [222, 158, 128], dark: 0.26 },
+  { h: 8, tint: [255, 247, 232], dark: 0 },
+  { h: 16, tint: [255, 244, 222], dark: 0 },
+  { h: 18.5, tint: [244, 176, 116], dark: 0.16 },
+  { h: 20.5, tint: [92, 88, 134], dark: 0.48 },
+  { h: 24, tint: [44, 56, 92], dark: 0.6 },
+];
+
+const rng = makeRng(5150);
+
+export function createWeather() {
   return {
-    clock: h, hour: hours, minute: minutes, dark, tint, glow,
-    shadow: { dx: shadow[0], dy: shadow[1], a: shadow[2] },
-    isNight: dark > 0.5, label,
-    timeText: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+    kind: 'clear',
+    clock: 0,
+    next: 55,
+    wind: { angle: -0.6, strength: 0.35 },
   };
 }
 
-/** Smooth blend used for the victory dawn sweep. */
-export function blendEnv(a, b, t) {
-  const e = t * t * (3 - 2 * t);
-  return {
-    hour: Math.floor(lerp(a.hour, b.hour, e)),
-    minute: Math.floor(lerp(a.minute, b.minute, e)),
-    dark: lerp(a.dark, b.dark, e),
-    tint: a.tint.map((v, i) => lerp(v, b.tint[i], e)),
-    glow: a.glow.map((v, i) => lerp(v, b.glow[i], e)),
-    shadow: { dx: lerp(a.shadow.dx, b.shadow.dx, e), dy: lerp(a.shadow.dy, b.shadow.dy, e), a: lerp(a.shadow.a, b.shadow.a, e) },
-    isNight: e < 0.5 ? a.isNight : b.isNight,
-    label: t < 0.5 ? a.label : b.label,
-    timeText: t < 0.5 ? a.timeText : b.timeText,
-  };
-}
-
-let darkCanvas = null;
-let darkCtx = null;
-let grainTile = null;
-
-function ensureBuffers() {
-  if (!darkCanvas) {
-    darkCanvas = document.createElement('canvas');
-    darkCanvas.width = VIEW_W;
-    darkCanvas.height = VIEW_H;
-    darkCtx = darkCanvas.getContext('2d');
+export function updateWeather(state, dt) {
+  const w = state.weather;
+  const storm = dayFraction(state) >= STORM.warningAt;
+  w.clock += dt;
+  w.wind.angle += Math.sin(state.time * 0.05) * 0.12 * dt;
+  const target = storm ? 1 : w.kind === 'wind' ? 0.9 : w.kind === 'rain' ? 0.6 : w.kind === 'fog' ? 0.2 : 0.35;
+  w.wind.strength = lerp(w.wind.strength, target, Math.min(1, dt * 0.6));
+  if (storm) {
+    w.kind = 'rain';
+    return;
   }
-  if (!grainTile) {
-    grainTile = document.createElement('canvas');
-    grainTile.width = 220;
-    grainTile.height = 220;
-    const g = grainTile.getContext('2d');
-    const img = g.createImageData(220, 220);
-    const rng = makeRng(20261225);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = rng();
-      const light = v > 0.5;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = light ? 255 : 0;
-      img.data[i + 3] = Math.floor(Math.abs(v - 0.5) * 2 * 64);
-    }
-    g.putImageData(img, 0, 0);
+  if (w.clock >= w.next) {
+    w.clock = 0;
+    w.next = 60 + rng() * 50;
+    const roll = rng();
+    w.kind = roll < 0.42 ? 'clear' : roll < 0.68 ? 'wind' : roll < 0.86 ? 'rain' : 'fog';
   }
 }
 
-/**
- * Lights are in screen space: {x, y, r, a, c:[r,g,b], flicker}.
- * Draws the ambient wash, the darkness that the lights carve out of, then warm additive halos.
- */
-export function drawLightPass(ctx, env, lights, time) {
-  ensureBuffers();
-  const [tr, tg, tb, ta] = env.tint;
-  if (ta > 0.001) {
-    ctx.fillStyle = `rgba(${tr | 0}, ${tg | 0}, ${tb | 0}, ${ta.toFixed(3)})`;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  }
-  if (env.dark > 0.01) {
-    darkCtx.setTransform(1, 0, 0, 1, 0, 0);
-    darkCtx.clearRect(0, 0, VIEW_W, VIEW_H);
-    darkCtx.globalCompositeOperation = 'source-over';
-    darkCtx.fillStyle = `rgba(7, 10, 32, ${(env.dark * 0.95).toFixed(3)})`;
-    darkCtx.fillRect(0, 0, VIEW_W, VIEW_H);
-    darkCtx.globalCompositeOperation = 'destination-out';
-    for (const L of lights) {
-      const f = L.flicker ? 1 + 0.06 * Math.sin(time * 7.3 + L.flicker * 13.1) + 0.03 * Math.sin(time * 17.7 + L.flicker * 5.3) : 1;
-      const r = L.r * f;
-      if (L.x + r < 0 || L.x - r > VIEW_W || L.y + r < 0 || L.y - r > VIEW_H) continue;
-      const g = darkCtx.createRadialGradient(L.x, L.y, r * 0.08, L.x, L.y, r);
-      const a = clamp(L.a, 0, 1);
-      g.addColorStop(0, `rgba(0,0,0,${a})`);
-      g.addColorStop(0.45, `rgba(0,0,0,${(a * 0.82).toFixed(3)})`);
-      g.addColorStop(0.78, `rgba(0,0,0,${(a * 0.32).toFixed(3)})`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      darkCtx.fillStyle = g;
-      darkCtx.beginPath();
-      darkCtx.arc(L.x, L.y, r, 0, Math.PI * 2);
-      darkCtx.fill();
+export function ambientAt(hour, storm = 0) {
+  let a = KEYS[0];
+  let b = KEYS[KEYS.length - 1];
+  for (let i = 0; i < KEYS.length - 1; i++) {
+    if (hour >= KEYS[i].h && hour <= KEYS[i + 1].h) {
+      a = KEYS[i];
+      b = KEYS[i + 1];
+      break;
     }
-    ctx.drawImage(darkCanvas, 0, 0);
   }
-  // Warm additive halos
-  if (lights.length) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const L of lights) {
-      const f = L.flicker ? 1 + 0.05 * Math.sin(time * 6.1 + L.flicker * 9.7) : 1;
-      const r = L.r * 0.86 * f;
-      if (L.x + r < 0 || L.x - r > VIEW_W || L.y + r < 0 || L.y - r > VIEW_H) continue;
-      const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, r);
-      const peak = (0.1 + 0.24 * env.dark) * L.a;
-      g.addColorStop(0, `rgba(${L.c[0]}, ${L.c[1]}, ${L.c[2]}, ${peak.toFixed(3)})`);
-      g.addColorStop(0.5, `rgba(${L.c[0]}, ${L.c[1]}, ${L.c[2]}, ${(peak * 0.35).toFixed(3)})`);
-      g.addColorStop(1, `rgba(${L.c[0]}, ${L.c[1]}, ${L.c[2]}, 0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(L.x, L.y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
+  const t = b.h === a.h ? 0 : (hour - a.h) / (b.h - a.h);
+  const tint = [lerp(a.tint[0], b.tint[0], t), lerp(a.tint[1], b.tint[1], t), lerp(a.tint[2], b.tint[2], t)];
+  const grey = (tint[0] + tint[1] + tint[2]) / 3;
+  for (let i = 0; i < 3; i++) tint[i] = lerp(tint[i], grey * 0.82, storm * 0.7);
+  const dark = clamp(lerp(a.dark, b.dark, t) + storm * 0.22, 0, 0.72);
+  return { tint, dark };
 }
 
-/** Film finish: floating dust in the lamp light, soft vignette, and a whisper of grain. */
-export function drawFinish(ctx, env, time, dust) {
-  ensureBuffers();
-  if (dust && dust.length) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const m of dust) {
-      const tw = 0.5 + 0.5 * Math.sin(time * m.tw + m.ph);
-      ctx.fillStyle = `rgba(255, 226, 170, ${(0.05 + 0.12 * tw * m.a).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+let lightLayer = null;
+
+function ensureLayer() {
+  if (!lightLayer) {
+    lightLayer = document.createElement('canvas');
+    lightLayer.width = VIEW_W;
+    lightLayer.height = VIEW_H;
   }
-  const vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.36, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.68);
-  vg.addColorStop(0, 'rgba(6, 8, 18, 0)');
-  vg.addColorStop(0.72, 'rgba(6, 8, 18, 0.16)');
-  vg.addColorStop(1, 'rgba(5, 6, 14, 0.5)');
-  ctx.fillStyle = vg;
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  return lightLayer;
+}
+
+// lights: [{x, y, r, warm}] in world coordinates. Returns nothing; draws over ctx.
+export function drawLightPass(ctx, state, camera, lights, time) {
+  const hour = state.hour;
+  const storm = clamp((dayFraction(state) - STORM.warningAt) / (1 - STORM.warningAt), 0, 1);
+  const amb = ambientAt(hour, storm);
 
   ctx.save();
-  ctx.globalAlpha = 0.55;
-  ctx.globalCompositeOperation = 'overlay';
-  const pat = ctx.createPattern(grainTile, 'repeat');
-  ctx.fillStyle = pat;
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = `rgb(${amb.tint[0] | 0},${amb.tint[1] | 0},${amb.tint[2] | 0})`;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.restore();
+
+  const fog = state.weather.kind === 'fog';
+  const darkness = clamp(amb.dark + (fog ? 0.16 : 0), 0, 0.8);
+  if (darkness <= 0.01 && !fog) return;
+
+  const layer = ensureLayer();
+  const lctx = layer.getContext('2d');
+  lctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  lctx.globalCompositeOperation = 'source-over';
+  lctx.fillStyle = fog ? `rgba(176,186,196,${0.34 + darkness * 0.4})` : `rgba(10,14,26,${darkness})`;
+  lctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  lctx.globalCompositeOperation = 'destination-out';
+  for (const light of lights) {
+    const sx = light.x - camera.x;
+    const sy = light.y - camera.y;
+    if (sx < -light.r || sy < -light.r || sx > VIEW_W + light.r || sy > VIEW_H + light.r) continue;
+    const flick = 1 + Math.sin(time * 7 + light.x) * 0.04;
+    const grad = lctx.createRadialGradient(sx, sy, light.r * 0.12, sx, sy, light.r * flick);
+    grad.addColorStop(0, 'rgba(0,0,0,0.95)');
+    grad.addColorStop(0.6, 'rgba(0,0,0,0.45)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    lctx.fillStyle = grad;
+    lctx.beginPath();
+    lctx.arc(sx, sy, light.r * flick, 0, Math.PI * 2);
+    lctx.fill();
+  }
+  lctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(layer, 0, 0);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const light of lights) {
+    if (!light.warm) continue;
+    const sx = light.x - camera.x;
+    const sy = light.y - camera.y;
+    if (sx < -light.r || sy < -light.r || sx > VIEW_W + light.r || sy > VIEW_H + light.r) continue;
+    const grad = ctx.createRadialGradient(sx, sy, 2, sx, sy, light.r * 0.55);
+    grad.addColorStop(0, 'rgba(240,150,70,0.22)');
+    grad.addColorStop(1, 'rgba(240,150,70,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(sx, sy, light.r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawWeather(ctx, state, camera, time) {
+  const kind = state.weather.kind;
+  if (kind === 'rain') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(210,226,236,0.42)';
+    ctx.lineWidth = 1.3;
+    const slant = Math.cos(state.weather.wind.angle) * 10;
+    ctx.beginPath();
+    for (let i = 0; i < 150; i++) {
+      const sx = ((i * 197 + time * 420) % (VIEW_W + 200)) - 100;
+      const sy = ((i * 131 + time * 900) % (VIEW_H + 60)) - 30;
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + slant, sy + 22);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (kind === 'fog') {
+    ctx.save();
+    for (let i = 0; i < 7; i++) {
+      const sx = ((i * 331 + time * 22) % (VIEW_W + 700)) - 350;
+      const sy = (i * 173) % VIEW_H;
+      const grad = ctx.createRadialGradient(sx, sy, 20, sx, sy, 320);
+      grad.addColorStop(0, 'rgba(226,234,238,0.16)');
+      grad.addColorStop(1, 'rgba(226,234,238,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(sx - 320, sy - 320, 640, 640);
+    }
+    ctx.restore();
+  }
+}
+
+export function drawFinish(ctx, time) {
+  const vig = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.42, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.72);
+  vig.addColorStop(0, 'rgba(10,14,22,0)');
+  vig.addColorStop(1, 'rgba(10,14,22,0.42)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.save();
+  ctx.globalAlpha = 0.05;
+  ctx.fillStyle = PALETTE.bone;
+  for (let i = 0; i < 220; i++) {
+    const x = (Math.sin(i * 12.9898 + Math.floor(time * 12) * 78.233) * 43758.5453) % 1;
+    const y = (Math.sin(i * 78.233 + Math.floor(time * 12) * 12.9898) * 12543.123) % 1;
+    ctx.fillRect(Math.abs(x) * VIEW_W, Math.abs(y) * VIEW_H, 1.5, 1.5);
+  }
   ctx.restore();
 }

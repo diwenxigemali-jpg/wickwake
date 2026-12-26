@@ -3,30 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wickwake — The Lamplighter's Road</title>
+<title>Windward Post — The Vess Islands</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; }
-  body { display: grid; place-items: center; font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif; }
-  #frame { position: relative; width: 100vw; height: 100vh; display: grid; place-items: center; }
+  html, body { margin: 0; height: 100%; background: #0f141b; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
   #game {
     width: min(100vw, calc(100vh * 16 / 9));
     height: min(100vh, calc(100vw * 9 / 16));
     display: block;
-    background: #0a0d14;
-    box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
-    cursor: default;
-    touch-action: none;
-    outline: none;
+    background: #0f3140;
   }
+  /* Read aloud, never shown: the status line screen readers announce. */
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
 <body>
-<div id="frame">
-  <canvas id="game" width="1280" height="720" tabindex="0"
-    aria-label="Wickwake: a lamplighter crosses the valley of Hollowmere on foot and by skiff, waking seven waystones before the long dusk closes."></canvas>
-  <p id="status" role="status" aria-live="polite"></p>
+<div id="stage">
+  <canvas id="game" width="1280" height="720" aria-label="Windward Post: walk or ride a wind-sled across the Vess Islands and deliver five letters before the storm lands"></canvas>
 </div>
+<p id="status" role="status" aria-live="polite">Windward Post</p>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

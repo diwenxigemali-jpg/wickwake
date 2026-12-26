@@ -268,6 +268,29 @@ export function renderChunk(terrain, cx, cy) {
     }
   }
   ctx.putImageData(image, 0, 0);
+  // Pre-rendered per-biome surface texture (cached once per 512px chunk).
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 420; i++) {
+    const lx = hash2(cx * 31 + i, cy * 17, 613) * CHUNK;
+    const ly = hash2(cx * 19, cy * 29 + i, 977) * CHUNK;
+    const wx = ox + lx, wy = oy + ly;
+    if (terrain.roadDistAt(wx, wy) < ROAD_HALF_WIDTH + 3) continue;
+    const b = terrain.biomeAt(wx, wy);
+    if (b === BIOME.SEA) continue;
+    if (b === BIOME.BEACH) {
+      ctx.fillStyle = i % 2 ? 'rgba(130,104,72,0.28)' : 'rgba(255,248,230,0.34)';
+      ctx.fillRect(lx, ly, 2, 1.5);
+    } else if (b === BIOME.MEADOW || b === BIOME.MOOR || b === BIOME.FOREST) {
+      ctx.strokeStyle = b === BIOME.MOOR ? 'rgba(92,70,104,0.3)' : 'rgba(46,72,44,0.28)';
+      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + (i % 3) - 1, ly - 4); ctx.stroke();
+    } else if (b === BIOME.ROCK) {
+      ctx.strokeStyle = 'rgba(46,50,58,0.32)';
+      ctx.beginPath(); ctx.moveTo(lx - 5, ly); ctx.lineTo(lx + 6, ly + 2); ctx.stroke();
+    } else if (b === BIOME.SNOW) {
+      ctx.fillStyle = i % 3 ? 'rgba(255,255,255,0.65)' : 'rgba(164,188,206,0.35)';
+      ctx.fillRect(lx, ly, 2, 2);
+    }
+  }
   return canvas;
 }
 

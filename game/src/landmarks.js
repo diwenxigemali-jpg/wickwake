@@ -85,6 +85,16 @@ function drawTent(ctx, x, y, hue) {
   ctx.fill();
 }
 
+function crate(ctx, x, y, w, h) {
+  ctx.fillStyle = '#7a6450'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(36,26,18,0.45)'; ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.beginPath(); ctx.moveTo(x, y + h * 0.5); ctx.lineTo(x + w, y + h * 0.5); ctx.stroke();
+  ctx.fillStyle = '#2d231a';
+  ctx.fillRect(x + 2, y + 2, 1.4, 1.4); ctx.fillRect(x + w - 3.4, y + 2, 1.4, 1.4);
+  ctx.fillRect(x + 2, y + h - 3.4, 1.4, 1.4); ctx.fillRect(x + w - 3.4, y + h - 3.4, 1.4, 1.4);
+}
+
 function drawCamp(ctx, site, time) {
   const { x, y } = site;
   drawTent(ctx, x - 46, y - 18, '#b7a58a');
@@ -109,9 +119,8 @@ function drawCamp(ctx, site, time) {
   ctx.quadraticCurveTo(x, y - 12 * flick, x + 4, y + 8);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#7a6450';
-  ctx.fillRect(x + 84, y - 8, 16, 12);
-  ctx.fillRect(x + 92, y - 18, 12, 10);
+  crate(ctx, x + 84, y - 8, 16, 12);
+  crate(ctx, x + 92, y - 18, 12, 10);
   pennant(ctx, x - 96, y + 22, false, time);
 }
 
@@ -149,6 +158,11 @@ function drawSaltworks(ctx, site, time, delivered) {
   ctx.lineTo(x - 18, y - 72);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = 'rgba(26,20,14,0.36)'; ctx.lineWidth = 1;
+  for (let r = 1; r <= 3; r++) {
+    const ry = y - 100 + r * 7, hw = r * 10;
+    ctx.beginPath(); ctx.moveTo(x - 58 - hw, ry); ctx.lineTo(x - 58 + hw, ry); ctx.stroke();
+  }
   ctx.fillStyle = '#2b2119';
   ctx.fillRect(x - 68, y - 54, 16, 26);
   ctx.strokeStyle = '#6a5443';
@@ -211,9 +225,8 @@ function drawMarket(ctx, site, time, delivered) {
   ctx.beginPath();
   ctx.ellipse(x, y - 1, 10, 6, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#7a6450';
-  ctx.fillRect(x - 96, y + 6, 14, 16);
-  ctx.fillRect(x + 84, y + 10, 14, 16);
+  crate(ctx, x - 96, y + 6, 14, 16);
+  crate(ctx, x + 84, y + 10, 14, 16);
   ctx.fillStyle = PALETTE.gold;
   ctx.beginPath();
   ctx.arc(x - 89, y + 4, 5, 0, Math.PI * 2);
@@ -285,6 +298,11 @@ function drawTower(ctx, site, time, delivered) {
   ctx.lineTo(x + 30, y + 8);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = 'rgba(46,38,32,0.24)'; ctx.lineWidth = 1;
+  for (let r = 0; r < 8; r++) {
+    const ry = y - 110 + r * 15, hw = 22.5 + r * 0.9;
+    ctx.beginPath(); ctx.moveTo(x - hw, ry); ctx.lineTo(x + hw, ry); ctx.stroke();
+  }
   ctx.fillStyle = '#5d4a3b';
   ctx.beginPath();
   ctx.moveTo(x - 30, y - 122);
@@ -292,6 +310,11 @@ function drawTower(ctx, site, time, delivered) {
   ctx.lineTo(x + 30, y - 122);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = 'rgba(24,18,14,0.36)';
+  for (let r = 1; r <= 3; r++) {
+    const ry = y - 158 + r * 9, hw = r * 7.5;
+    ctx.beginPath(); ctx.moveTo(x - hw, ry); ctx.lineTo(x + hw, ry); ctx.stroke();
+  }
   ctx.fillStyle = '#2b2119';
   ctx.fillRect(x - 8, y - 30, 16, 38);
   ctx.fillStyle = '#3a2f25';
@@ -321,6 +344,14 @@ function drawObservatory(ctx, site, time, delivered) {
   ctx.fill();
   ctx.fillStyle = '#8d8f98';
   ctx.fillRect(x - 44, y - 34, 88, 46);
+  ctx.strokeStyle = 'rgba(34,38,48,0.28)'; ctx.lineWidth = 1;
+  for (let r = 1; r < 4; r++) {
+    const ry = y - 34 + r * 11;
+    ctx.beginPath(); ctx.moveTo(x - 44, ry); ctx.lineTo(x + 44, ry); ctx.stroke();
+    for (let c = -28 + (r % 2) * 12; c < 40; c += 22) {
+      ctx.beginPath(); ctx.moveTo(x + c, ry - 11); ctx.lineTo(x + c, ry); ctx.stroke();
+    }
+  }
   ctx.fillStyle = '#b9bcc6';
   ctx.beginPath();
   ctx.arc(x, y - 34, 44, Math.PI, 0);
@@ -377,7 +408,14 @@ export function drawBridge(ctx, bridge) {
   ctx.fillStyle = '#8f8676';
   ctx.fillRect(x - halfW, y - halfH, halfW * 2, halfH * 2);
   ctx.fillStyle = '#b3a994';
-  for (let i = 0; i < 9; i++) ctx.fillRect(x - halfW + i * 20 + 2, y - halfH + 3, 16, halfH * 2 - 6);
+  for (let i = 0; i < 9; i++) {
+    const px = x - halfW + i * 20 + 2;
+    ctx.fillRect(px, y - halfH + 3, 16, halfH * 2 - 6);
+    ctx.fillStyle = '#4a3d31';
+    ctx.fillRect(px + 2, y - halfH + 5, 1.8, 1.8); ctx.fillRect(px + 12, y - halfH + 5, 1.8, 1.8);
+    ctx.fillRect(px + 2, y + halfH - 7, 1.8, 1.8); ctx.fillRect(px + 12, y + halfH - 7, 1.8, 1.8);
+    ctx.fillStyle = '#b3a994';
+  }
   ctx.fillStyle = '#5f5a52';
   ctx.fillRect(x - halfW, y - halfH - 5, halfW * 2, 6);
   ctx.fillRect(x - halfW, y + halfH - 1, halfW * 2, 6);

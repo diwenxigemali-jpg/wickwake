@@ -131,10 +131,10 @@ export function buildProps(terrain, seed) {
 }
 
 function shadow(ctx, x, y, rx, ry) {
-  ctx.fillStyle = PALETTE.shadow;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = 'rgba(12,18,26,0.18)';
+  ctx.beginPath(); ctx.ellipse(x, y, rx * 1.18, ry * 1.18, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(10,14,22,0.34)';
+  ctx.beginPath(); ctx.ellipse(x - rx * 0.08, y, rx * 0.78, ry * 0.78, 0, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawPine(ctx, p, sway) {

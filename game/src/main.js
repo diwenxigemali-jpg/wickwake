@@ -6,14 +6,14 @@ import { createWorld } from './world.js';
 import { createRenderer, drawFrame, clampCamera } from './render.js';
 import { createPlayer, updatePlayer, mountSled, dismountSled, recallSled, sledLevel } from './player.js';
 import { createNpcs, findInteractable, openDialog, advanceDialog, promptFor } from './npcs.js';
-import { createLetters, resolveOutcome, handleCaught } from './quests.js';
+import { createLetters, resolveOutcome } from './quests.js';
 import { createWeather, updateWeather } from './lighting.js';
-import { createParticles, updateParticles, spawnDust, spawnSparkle } from './particles.js';
-import { updateWolves, hourOf, isNightHour } from './creatures.js';
+import { createParticles, updateParticles, spawnDust, spawnSparkle, spawnMist, spawnDelivery } from './particles.js';
+import { updateWolves, flareWolves, hourOf, isNightHour } from './creatures.js';
 import { drawHud, drawTitle, drawPause, drawEnd, drawDialog, pushToast, updateToasts } from './hud.js';
 import { drawChart } from './map.js';
 import { saveGame, loadGame, applySave, hasSave, clearSave } from './save.js';
-import { playStep, playBump, playChime, playPickup, playBlip, playCaught, unlockAudio, setAmbience } from './audio.js';
+import { playStep, playBump, playChime, playPickup, playBlip, playCaught, playFlare, unlockAudio, setAmbience } from './audio.js';
 import { applyShot } from './shots.js';
 
 const SEED = 20261225;
@@ -41,37 +41,40 @@ function createState() {
     wolfClock: 4,
     npcs: createNpcs(),
     particles: createParticles(),
+    tracks: [],
     toasts: [],
     prompt: null,
     dialog: null,
-    camera: { x: 0, y: 0 },
-    shake: 0,
-    frozen: false,
-    freeRoam: false,
-    saveClock: 0,
-    chartClock: 0,
+    camera: { x: 0, y: 0 }, shake: 0, hitStop: 0, hurtFlash: 0, hurtCd: 0, flareCd: 0, flare: null,
+    frozen: false, freeRoam: false, saveClock: 0, chartClock: 0,
     stats: { distance: 0, delivered: 0, caught: 0, charted: 0 },
   };
   state.fx = {
     step(x, y, surface, onSled) {
       playStep(surface, onSled);
-      const tone = surface === 'sand' ? 'sand' : surface === 'snow' ? 'snow' : surface === 'ford' ? 'spray' : 'dust';
-      spawnDust(state.particles, x, y, tone);
+      spawnDust(state.particles, x, y, surface === 'sand' ? 'sand' : surface === 'snow' ? 'snow' : surface === 'ford' ? 'spray' : 'dust');
+      if (surface === 'snow' || surface === 'sand') {
+        if (state.tracks.length > 90) state.tracks.shift();
+        state.tracks.push({ x, y, a: onSled ? state.sled.heading : state.player.facing, sled: onSled, sand: surface === 'sand', life: 0 });
+      }
     },
-    bump() {
-      playBump();
-      state.shake = Math.max(state.shake, 5);
-    },
-    toast(text) {
-      pushToast(state, text);
-    },
-    chime() {
-      playChime();
-    },
-    caught() {
+    bump() { playBump(); state.shake = Math.max(state.shake, 5); },
+    toast(text) { pushToast(state, text); },
+    chime() { playChime(); spawnDelivery(state.particles, state.player.x, state.player.y - 14); },
+    caught(wx, wy) {
       playCaught();
-      state.shake = 14;
-      handleCaught(state, world);
+      state.hitStop = 0.09; state.hurtFlash = 0.45; state.hurtCd = 1.2;
+      state.shake = Math.max(state.shake, 11); state.stats.caught += 1;
+      spawnMist(state.particles, wx, wy - 6);
+      if (state.feathersTaken > 0) {
+        state.feathersTaken -= 1;
+        state.player.staminaMax = PLAYER.staminaMax + (sledLevel(state) - 1) * 8;
+        state.player.stamina = Math.min(state.player.stamina, state.player.staminaMax);
+        pushToast(state, 'A mist wolf tore a feather loose!');
+      } else {
+        state.time = Math.min(DAY_LENGTH_SEC, state.time + 10);
+        pushToast(state, 'Clipped by a mist wolf — ten seconds lost');
+      }
     },
   };
   return state;
@@ -114,6 +117,19 @@ function moveInput() {
   return { moveX: x, moveY: y, sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') };
 }
 
+function triggerFlare() {
+  if (state.flareCd > 0) return;
+  state.flareCd = 1.2;
+  const hits = flareWolves(state, world, 175);
+  state.flare = { x: state.player.x, y: state.player.y - 10, t: 0, dur: 0.36, r: 175, hit: hits > 0 };
+  playFlare(hits > 0);
+  spawnSparkle(state.particles, state.player.x, state.player.y - 10);
+  if (hits > 0) {
+    state.hitStop = 0.07;
+    state.shake = Math.max(state.shake, 8);
+  }
+}
+
 function handlePress(code) {
   unlockAudio();
   if (code === 'KeyH') {
@@ -132,14 +148,16 @@ function handlePress(code) {
     return;
   }
   if (state.screen === 'play') {
-    if (code === 'KeyE' || code === 'Enter' || code === 'Space') {
+    if (code === 'KeyF') {
+      triggerFlare();
+    } else if (code === 'KeyE' || code === 'Enter' || code === 'Space') {
       const target = findInteractable(state, world);
-      if (target && target.kind === 'sled') {
-        mountSled(state);
-      } else if (target) {
-        openDialog(state, target);
-        state.screen = 'dialog';
-        playBlip();
+      const threat = code === 'Space' && state.wolves.some((w) => Math.hypot(w.x - state.player.x, w.y - state.player.y) < 190);
+      if (target && !threat) {
+        if (target.kind === 'sled') mountSled(state);
+        else { openDialog(state, target); state.screen = 'dialog'; playBlip(); }
+      } else if (code === 'Space') {
+        triggerFlare();
       } else if (state.player.onSled) {
         dismountSled(state, world);
       }
@@ -228,6 +246,12 @@ function update(dt) {
     updateWolves(state, world, dt);
     collectFeathers();
     state.sledCooldown = Math.max(0, state.sledCooldown - dt);
+    state.flareCd = Math.max(0, state.flareCd - dt);
+    state.hurtCd = Math.max(0, state.hurtCd - dt);
+    if (state.flare) {
+      state.flare.t += dt;
+      if (state.flare.t >= state.flare.dur) state.flare = null;
+    }
     state.prompt = promptFor(state, findInteractable(state, world), world);
     state.saveClock += dt;
     if (state.saveClock > 12) {
@@ -248,7 +272,12 @@ function update(dt) {
   }
   updateToasts(state, dt);
   updateParticles(state.particles, dt);
-  state.shake = Math.max(0, state.shake - dt * 28);
+  for (let i = state.tracks.length - 1; i >= 0; i--) {
+    state.tracks[i].life += dt;
+    if (state.tracks[i].life > 14) state.tracks.splice(i, 1);
+  }
+  state.hurtFlash = Math.max(0, state.hurtFlash - dt);
+  state.shake = state.shake < 0.2 ? 0 : state.shake * Math.exp(-11 * dt);
   updateCamera(dt);
   setAmbience(state.weather.kind, isNightHour(state.hour));
 }
@@ -281,7 +310,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   clock += dt;
-  if (!state.frozen) update(dt);
+  if (state.hitStop > 0) state.hitStop = Math.max(0, state.hitStop - dt);
+  else if (!state.frozen) update(dt);
   render();
   requestAnimationFrame(frame);
 }

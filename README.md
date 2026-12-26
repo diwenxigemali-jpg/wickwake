@@ -13,8 +13,9 @@ You are the postie of the **Vess Islands**, a seamless 4800 × 3600 coastal arch
 - **Five Letters Before Nightfall**: Carry five letters across the islands to five distinct landmark recipients before the storm lands at the end of a 14-minute full day cycle (dawn, day, dusk, and night with shifting wind, rain, and fog).
 - **Wind-Sled Traversal**: Ride your sail-driven wind-sled along roads and open country—catch tailwinds for a speed boost, coast smoothly on momentum, and step off on foot to wade fords, slip through off-road woods, or climb deep snow.
 - **Sail & Stamina Progression**: Collect 24 feathers scattered across the archipelago; every 4 feathers widen your sail (up to Level 6) and increase your maximum breath.
-- **Mist Wolves & Campfires**: After nightfall or in heavy fog, mist wolves prowl the moors. Outrun them on a fast sled or take shelter near campfires—getting caught drives you back to the nearest fire and costs 20 seconds of daylight, without losing delivered letters.
-- **Charting & Autosave**: Uncover the parchment island chart as you explore, follow your walked trail, read crossroads signposts, talk to islanders, and resume automatically from local `localStorage` autosaves.
+- **Mist Wolves & Lantern Flare**: After dark or in fog, glowing amber wolf eyes pierce the mist. Press `F` or `Space` to flare your lantern (1.2s cooldown)—knocking wolves back in a white flash and mist burst with crisp hit-stop, shockwave ring, and warm light bloom. Wolf contact triggers hit-stop, red vignette, knockback, and drops a feather if carried.
+- **Painterly Atmosphere**: Procedural biome textures (sand stipple, grass strokes, rock strata, snow sparkle), plank nails, roof shingles, stone masonry, shimmering water glints, soft contact shadows, cached film grain, drifting fireflies/pollen motes, delivery stamp-ring bursts, and fading snow/sand tracks.
+- **Charting & Autosave**: Uncover the parchment island chart, follow your trail, read signposts, and resume from `localStorage` autosaves.
 
 ## Controls
 
@@ -22,7 +23,8 @@ You are the postie of the **Vess Islands**, a seamless 4800 × 3600 coastal arch
 | --- | --- |
 | `W A S D` / Arrow Keys | Walk on foot, or steer the wind-sled |
 | `Shift` | Sprint on foot (spends breath) |
-| `E` / `Enter` / `Space` | Talk to islanders, deliver letters, read signposts, mount or park the sled |
+| `E` / `Enter` | Talk to islanders, deliver letters, read signposts, mount or park the sled |
+| `F` / `Space` | Lantern flare — shoo mist wolves with hit-stop & shockwave |
 | `Q` | Call the parked wind-sled back to your side |
 | `M` / `Tab` | Open or close the parchment island chart |
 | `Esc` / `P` | Pause (`R` to restart the round) |

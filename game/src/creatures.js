@@ -4,6 +4,7 @@
 import { WOLF, WORLD_W, WORLD_H, DAY_LENGTH_SEC, DAY_START_HOUR } from './config.js';
 import { SITES } from './worlddata.js';
 import { clamp, makeRng } from './noise.js';
+import { spawnMist } from './particles.js';
 
 const rng = makeRng(99173);
 
@@ -42,6 +43,21 @@ function spawnWolf(state, world) {
   }
 }
 
+export function flareWolves(state, world, radius = 175) {
+  const p = state.player;
+  let hits = 0;
+  for (const w of state.wolves) {
+    const dx = w.x - p.x, dy = w.y - p.y, d = Math.hypot(dx, dy) || 1;
+    if (d > radius) continue;
+    const ux = dx / d, uy = dy / d;
+    if (world.canStand(w.x + ux * 26, w.y + uy * 26, false)) { w.x += ux * 26; w.y += uy * 26; }
+    w.vx = ux * 340; w.vy = uy * 340; w.flash = 0.24; w.flee = 4.2; w.mode = 'flee';
+    spawnMist(state.particles, w.x, w.y - 6);
+    hits++;
+  }
+  return hits;
+}
+
 export function updateWolves(state, world, dt) {
   const p = state.player;
   const hour = hourOf(state);
@@ -57,13 +73,14 @@ export function updateWolves(state, world, dt) {
   const speed = Math.hypot(p.vx, p.vy);
   for (let i = state.wolves.length - 1; i >= 0; i--) {
     const w = state.wolves[i];
+    w.flash = Math.max(0, (w.flash || 0) - dt);
+    w.flee = Math.max(0, (w.flee || 0) - dt);
     const dx = p.x - w.x;
     const dy = p.y - w.y;
     const d = Math.hypot(dx, dy) || 1;
     const safe = nearCampFire(world, p.x, p.y);
 
-    if (want === 0) w.mode = 'flee';
-    else if (safe) w.mode = 'flee';
+    if (w.flee > 0 || want === 0 || safe) w.mode = 'flee';
     else if (d < WOLF.senseRange) w.mode = 'hunt';
     else w.mode = 'prowl';
 
@@ -77,7 +94,7 @@ export function updateWolves(state, world, dt) {
     } else if (w.mode === 'flee') {
       tx = -dx / d;
       ty = -dy / d;
-      top = WOLF.speed * 1.05;
+      top = WOLF.speed * (w.flee > 0 ? 1.25 : 1.05);
     } else {
       w.wander += dt * 0.9;
       tx = Math.cos(w.wander);
@@ -98,9 +115,11 @@ export function updateWolves(state, world, dt) {
       w.wander += 1.3;
     }
 
-    if (w.mode === 'hunt' && d < WOLF.catchRange && !(p.onSled && speed > 150)) {
+    if (w.mode === 'hunt' && d < WOLF.catchRange && !(p.onSled && speed > 150) && state.hurtCd <= 0) {
+      w.vx = -(dx / d) * 280; w.vy = -(dy / d) * 280; w.flee = 2.4; w.flash = 0.16; w.mode = 'flee';
+      p.vx = (dx / d) * 260; p.vy = (dy / d) * 260;
+      state.hurtCd = 1.2;
       state.fx.caught(w.x, w.y);
-      state.wolves.splice(i, 1);
       continue;
     }
     if ((w.mode === 'flee' && d > 700) || d > 1300) state.wolves.splice(i, 1);

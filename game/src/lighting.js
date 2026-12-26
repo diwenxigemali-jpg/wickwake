@@ -165,19 +165,33 @@ export function drawWeather(ctx, state, camera, time) {
   }
 }
 
-export function drawFinish(ctx, time) {
-  const vig = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.42, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.72);
-  vig.addColorStop(0, 'rgba(10,14,22,0)');
-  vig.addColorStop(1, 'rgba(10,14,22,0.42)');
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  ctx.save();
-  ctx.globalAlpha = 0.05;
-  ctx.fillStyle = PALETTE.bone;
-  for (let i = 0; i < 220; i++) {
-    const x = (Math.sin(i * 12.9898 + Math.floor(time * 12) * 78.233) * 43758.5453) % 1;
-    const y = (Math.sin(i * 78.233 + Math.floor(time * 12) * 12.9898) * 12543.123) % 1;
-    ctx.fillRect(Math.abs(x) * VIEW_W, Math.abs(y) * VIEW_H, 1.5, 1.5);
+let finishCache = null;
+
+function ensureFinish(ctx) {
+  if (finishCache) return finishCache;
+  const g = document.createElement('canvas'); g.width = g.height = 128;
+  const gx = g.getContext('2d');
+  for (let i = 0; i < 620; i++) {
+    gx.fillStyle = i % 2 ? 'rgba(243,237,224,0.045)' : 'rgba(12,16,22,0.05)';
+    gx.fillRect((i * 53) % 128, (i * 97 + (i >> 3) * 13) % 128, 1.5, 1.5);
   }
+  const v = document.createElement('canvas'); v.width = VIEW_W; v.height = VIEW_H;
+  const vx = v.getContext('2d');
+  const vg = vx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.42, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.72);
+  vg.addColorStop(0, 'rgba(10,14,22,0)'); vg.addColorStop(1, 'rgba(10,14,22,0.42)');
+  vx.fillStyle = vg; vx.fillRect(0, 0, VIEW_W, VIEW_H);
+  finishCache = { pat: ctx.createPattern(g, 'repeat'), vig: v };
+  return finishCache;
+}
+
+export function drawFinish(ctx, time) {
+  const { pat, vig } = ensureFinish(ctx);
+  ctx.drawImage(vig, 0, 0);
+  if (!pat) return;
+  const f = Math.floor(time * 10);
+  ctx.save();
+  ctx.translate((f * 37) % 128 - 128, (f * 61) % 128 - 128);
+  ctx.fillStyle = pat;
+  ctx.fillRect(0, 0, VIEW_W + 128, VIEW_H + 128);
   ctx.restore();
 }

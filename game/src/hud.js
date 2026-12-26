@@ -88,27 +88,33 @@ export function drawHud(ctx, state, world, time) {
   ctx.fillStyle = 'rgba(236,223,195,0.8)';
   ctx.fillText(p.onSled ? 'ON THE SLED' : p.exhausted ? 'WINDED' : 'BREATH', 188, 81);
 
-  plate(ctx, VIEW_W - 246, 16, 228, 78);
+  const fReady = 1 - Math.min(1, (state.flareCd || 0) / 1.2);
+  plate(ctx, 18, 98, 268, 22);
+  ctx.fillStyle = 'rgba(236,223,195,0.2)'; ctx.fillRect(30, 106, 98, 6);
+  ctx.fillStyle = fReady >= 1 ? PALETTE.gold : PALETTE.ember; ctx.fillRect(30, 106, 98 * fReady, 6);
+  ctx.fillStyle = fReady >= 1 ? PALETTE.gold : 'rgba(236,223,195,0.75)';
+  ctx.fillText(fReady >= 1 ? 'F / SPACE  FLARE READY' : 'F / SPACE  RECHARGING', 136, 113);
+
+  plate(ctx, VIEW_W - 246, 16, 228, 92);
   ctx.textAlign = 'left';
   ctx.font = FONT.title;
   ctx.fillStyle = PALETTE.bone;
-  ctx.fillText(clockText(state.hour), VIEW_W - 234, 48);
+  ctx.fillText(clockText(state.hour), VIEW_W - 234, 46);
   ctx.font = FONT.small;
   ctx.fillStyle = 'rgba(236,223,195,0.85)';
-  ctx.fillText(`${phaseWord(state.hour)} · ${state.weather.kind}`, VIEW_W - 234, 68);
+  ctx.fillText(`${phaseWord(state.hour)} · ${state.weather.kind}`, VIEW_W - 234, 65);
   const frac = dayFraction(state);
   const phase = stormPhase(state);
   ctx.fillStyle = 'rgba(236,223,195,0.22)';
-  ctx.fillRect(VIEW_W - 234, 76, 200, 6);
+  ctx.fillRect(VIEW_W - 234, 73, 204, 6);
   ctx.fillStyle = phase === 'warning' ? PALETTE.ember : PALETTE.gold;
-  ctx.fillRect(VIEW_W - 234, 76, 200 * frac, 6);
+  ctx.fillRect(VIEW_W - 234, 73, 204 * frac, 6);
   ctx.fillStyle = PALETTE.emberDeep;
-  ctx.fillRect(VIEW_W - 234 + 200 * 0.8, 73, 2, 12);
+  ctx.fillRect(VIEW_W - 234 + 204 * 0.8, 70, 2, 12);
   ctx.font = FONT.label;
-  ctx.fillStyle = 'rgba(236,223,195,0.75)';
-  ctx.textAlign = 'right';
+  ctx.fillStyle = phase === 'warning' ? PALETTE.ember : 'rgba(236,223,195,0.75)';
   const left = Math.max(0, DAY_LENGTH_SEC - state.time);
-  ctx.fillText(phase === 'warning' ? `STORM IN ${Math.ceil(left)}s` : 'STORM AT NIGHTFALL', VIEW_W - 30, 68);
+  ctx.fillText(phase === 'warning' ? `STORM IN ${Math.ceil(left)}s` : 'STORM AT NIGHTFALL', VIEW_W - 234, 98);
 
   ctx.save();
   ctx.translate(VIEW_W - 46, 36);
@@ -173,6 +179,12 @@ export function drawHud(ctx, state, world, time) {
     ctx.textAlign = 'center';
     ctx.fillText(state.prompt, VIEW_W / 2, VIEW_H - 76);
   }
+  if (state.hurtFlash > 0) {
+    const vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.28, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.68);
+    vg.addColorStop(0, 'rgba(180,28,24,0)');
+    vg.addColorStop(1, `rgba(180,28,24,${(state.hurtFlash / 0.45) * 0.48})`);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
   void time;
 }
 
@@ -225,7 +237,7 @@ export function drawTitle(ctx, state, time, hasSave) {
   ctx.fillText(TITLE_LINES[0], VIEW_W / 2, 330);
   ctx.fillText(TITLE_LINES[1], VIEW_W / 2, 354);
 
-  plate(ctx, VIEW_W / 2 - 250, 392, 500, 148, 0.6);
+  plate(ctx, VIEW_W / 2 - 250, 386, 500, 166, 0.6);
   ctx.font = FONT.small;
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(243,237,224,0.88)';
@@ -233,15 +245,16 @@ export function drawTitle(ctx, state, time, hasSave) {
     ['W A S D / arrows', 'walk, or steer the sled'],
     ['Shift', 'run (spends breath)'],
     ['E', 'talk, deliver, ride or park the sled'],
+    ['F / Space', 'lantern flare (shoo mist wolves)'],
     ['Q', 'call the sled to you'],
     ['M / Tab', 'open the chart'],
     ['Esc', 'pause'],
   ];
   rows.forEach(([key, what], i) => {
     ctx.fillStyle = PALETTE.gold;
-    ctx.fillText(key, VIEW_W / 2 - 226, 420 + i * 20);
+    ctx.fillText(key, VIEW_W / 2 - 226, 412 + i * 20);
     ctx.fillStyle = 'rgba(243,237,224,0.88)';
-    ctx.fillText(what, VIEW_W / 2 - 60, 420 + i * 20);
+    ctx.fillText(what, VIEW_W / 2 - 60, 412 + i * 20);
   });
 
   ctx.textAlign = 'center';

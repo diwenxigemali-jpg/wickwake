@@ -111,6 +111,12 @@ export function playCaught() {
   tone(180, 0.4, 'sawtooth', 0.1, 90);
 }
 
+export function playFlare(hit) {
+  noise(0.22, 0.09, 980, 0.9);
+  tone(740, 0.28, 'sine', 0.12, 520);
+  if (hit) tone(1110, 0.34, 'triangle', 0.11, 880, 0.02);
+}
+
 // A quiet bed of wind (and rain) that follows the weather.
 export function setAmbience(kind, night) {
   const c = ensure();

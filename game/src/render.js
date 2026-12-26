@@ -7,7 +7,7 @@ import { drawProp } from './props.js';
 import { drawLandmark, drawBridge, drawFord, drawSignpost, landmarkSortY } from './landmarks.js';
 import { SITES, BRIDGES, FORDS, SIGNPOSTS } from './worlddata.js';
 import { drawPostie, drawSled, drawIslander, drawWolf, drawFeather } from './actors.js';
-import { drawParticles, drawGulls } from './particles.js';
+import { drawParticles, drawGulls, drawMotes } from './particles.js';
 import { drawLightPass, drawWeather, drawFinish } from './lighting.js';
 import { hash2 } from './noise.js';
 
@@ -73,19 +73,45 @@ function drawWaterShimmer(ctx, world, camera, time) {
       ctx.moveTo(wx - camera.x - 7, wy - camera.y);
       ctx.quadraticCurveTo(wx - camera.x, wy - camera.y - 3, wx - camera.x + 7, wy - camera.y);
       ctx.stroke();
+      if (a > 0.78) {
+        const sx = wx - camera.x, sy = wy - camera.y - 1;
+        ctx.fillStyle = '#fff6dc';
+        ctx.globalAlpha = (a - 0.78) * 3.2;
+        ctx.fillRect(sx - 2.5, sy - 0.6, 5, 1.2);
+        ctx.fillRect(sx - 0.6, sy - 2.5, 1.2, 5);
+      }
     }
   }
   ctx.globalAlpha = 1;
 }
 
 function collectLights(state) {
-  const lights = [{ x: state.player.x, y: state.player.y - 12, r: 200, warm: true }];
+  const f = state.flare;
+  const fBoost = f ? (1 - f.t / f.dur) * 190 : 0;
+  const lights = [{ x: state.player.x, y: state.player.y - 12, r: 200 + fBoost, warm: true }];
   for (const site of SITES) {
     if (site.kind === 'camp') lights.push({ x: site.x, y: site.y, r: 240, warm: true });
     else lights.push({ x: site.x, y: site.y - 20, r: 170, warm: true });
   }
   for (const b of BRIDGES) lights.push({ x: b.x, y: b.y, r: 120, warm: false });
   return lights;
+}
+
+function drawFlare(ctx, f, cam) {
+  if (!f) return;
+  const k = Math.min(1, f.t / f.dur), fade = 1 - k, sx = f.x - cam.x, sy = f.y - cam.y, r = 18 + k * (f.r - 18);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, r * 0.95);
+  g.addColorStop(0, `rgba(255,224,148,${fade * (f.hit ? 0.52 : 0.36)})`);
+  g.addColorStop(0.55, `rgba(240,145,62,${fade * 0.2})`);
+  g.addColorStop(1, 'rgba(240,145,62,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(sx, sy, r * 0.95, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = `rgba(255,238,186,${fade * fade * 0.95})`;
+  ctx.lineWidth = 2 + fade * 4;
+  ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 function drawSiteLabel(ctx, site, camera, delivered) {
@@ -102,12 +128,40 @@ function drawSiteLabel(ctx, site, camera, delivered) {
   ctx.fillText(text, sx, sy + 1);
 }
 
+function drawTracks(ctx, tracks, cam) {
+  if (!tracks || !tracks.length) return;
+  for (const t of tracks) {
+    const sx = t.x - cam.x, sy = t.y - cam.y;
+    if (sx < -24 || sy < -24 || sx > VIEW_W + 24 || sy > VIEW_H + 24) continue;
+    const al = (1 - t.life / 14) * 0.34;
+    ctx.save();
+    ctx.translate(sx, sy + 5); ctx.rotate(t.a);
+    ctx.fillStyle = t.sand ? `rgba(118,92,62,${al})` : `rgba(104,132,160,${al})`;
+    if (t.sled) { ctx.fillRect(-10, -5, 20, 1.8); ctx.fillRect(-10, 3.2, 20, 1.8); }
+    else { ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+}
+
+function drawWolfEyes(ctx, state, cam) {
+  if (!(state.hour >= 20 || state.hour < 5.5 || state.weather.kind === 'fog')) return;
+  for (const w of state.wolves) {
+    const dir = w.vx >= 0 ? 1 : -1, sx = w.x - cam.x + dir * 18, sy = w.y - cam.y - 10;
+    if (sx < -20 || sy < -20 || sx > VIEW_W + 20 || sy > VIEW_H + 20) continue;
+    ctx.fillStyle = 'rgba(255,204,76,0.28)';
+    ctx.beginPath(); ctx.arc(sx, sy, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe580';
+    ctx.beginPath(); ctx.arc(sx - 1.8, sy, 1.6, 0, Math.PI * 2); ctx.arc(sx + 2, sy + 0.5, 1.4, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 export function drawFrame(ctx, state, world, renderer, time) {
   const camera = state.camera;
   ctx.fillStyle = PALETTE.seaDeep;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   drawGround(ctx, world, renderer, camera);
   drawWaterShimmer(ctx, world, camera, time);
+  drawTracks(ctx, state.tracks, camera);
 
   for (const ford of FORDS) drawFord(ctx, { ...ford, x: ford.x - camera.x, y: ford.y - camera.y }, time);
   for (const bridge of BRIDGES) {
@@ -164,11 +218,14 @@ export function drawFrame(ctx, state, world, renderer, time) {
   for (const item of items) item.draw();
 
   drawParticles(ctx, state.particles, camera);
+  drawFlare(ctx, state.flare, camera);
   drawGulls(ctx, state, camera, time);
 
   const lights = collectLights(state).map((l) => ({ ...l, x: l.x - camera.x, y: l.y - camera.y }));
   drawLightPass(ctx, state, { x: 0, y: 0 }, lights, time);
   drawWeather(ctx, state, camera, time);
+  drawMotes(ctx, state, camera, time);
+  drawWolfEyes(ctx, state, camera);
   drawFinish(ctx, time);
 
   for (const site of SITES) {

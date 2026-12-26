@@ -4,10 +4,10 @@
 import { PALETTE } from './config.js';
 
 function shadowOval(ctx, x, y, rx, ry) {
-  ctx.fillStyle = PALETTE.shadow;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = 'rgba(12,18,26,0.18)';
+  ctx.beginPath(); ctx.ellipse(x, y, rx * 1.2, ry * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(10,14,22,0.36)';
+  ctx.beginPath(); ctx.ellipse(x, y, rx * 0.76, ry * 0.76, 0, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawFigure(ctx, x, y, opts) {
@@ -181,8 +181,9 @@ export function drawLetterIcon(ctx, x, y, time) {
 export function drawWolf(ctx, w, time) {
   const dir = w.vx >= 0 ? 1 : -1;
   const run = Math.sin(time * 11 + w.x) * 2.5;
+  const body = w.flash > 0 ? '#f7f3e8' : '#252c3a';
   shadowOval(ctx, w.x, w.y + 6, 17, 6);
-  ctx.fillStyle = '#252c3a';
+  ctx.fillStyle = body;
   ctx.beginPath();
   ctx.ellipse(w.x, w.y - 4, 16, 8, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -195,7 +196,7 @@ export function drawWolf(ctx, w, time) {
   ctx.lineTo(w.x + dir * 18, w.y - 13);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#252c3a';
+  ctx.strokeStyle = body;
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(w.x - dir * 15, w.y - 5);
